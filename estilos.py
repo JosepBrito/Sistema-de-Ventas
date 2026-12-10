@@ -1,1 +1,0 @@
-# Colores y estilos de la interfaz
