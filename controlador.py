@@ -91,4 +91,32 @@ class Controlador_Ventas:
         productos = self.modelo.obtener_productos()
         self.vista.cargar_precios(productos)
 
-        
+    def registrar_devolucion(self):
+        cod_venta= self.vista.obtener_codigo_venta().strip()
+        nombre_prod= self.vista.producto_devolucion_seleccionado()
+        motivo= self.vista.obtener_motivo_devolucion().strip()
+        estado= self.vista.obtener_estado_producto() or "Bueno"
+
+        if not cod_venta or not nombre_prod:
+            messagebox.showwarning("Atención", "Ingrese el código de venta y selecciona un producto")
+            return
+        try:
+            cant= int(self.vista.obtener_cantidad_devolucion())
+            if cant <=0:
+                messagebox.showwarning("Atención", "La cantidad debe ser mayor a 0")
+        except ValueError:
+            messagebox.showwarning("Error", "ingresa una cantidad valida")
+            return
+        producto= self.modelo.buscar_producto(nombre_prod)
+        if producto is None:
+            messagebox.showwarning("Atención", "Producto no encontrado")
+            return
+        try:
+            self.modelo.registrar_devolucion(
+                cod_venta,producto.codigo, cant, motivo, estado
+            )
+        except ValueError as error:
+            messagebox.showwarning("Atencioón", str(error))
+            return
+        messagebox.showinfo("Información", "Devolución registrada con éxito")
+        self.actualizar_precios()
