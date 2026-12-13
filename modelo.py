@@ -251,4 +251,24 @@ class VentasModelo:
     def limpiar_carrito(self):
         self.carrito.clear()
 
+    def registrar_devolucion(self,codigo_venta,codigo_producto,cantidad,motivo="Cambio / Devolucion", estado_producto="Bueno"):
+        if cantidad <=0:
+            raise ValueError("Cantidad debe ser mayor a 0")
+        producto = self.productos.get(codigo_producto)
+        if producto is None:
+            raise ValueError("Producto no encontrado")
+        if not hasattr(self, "ventas"):
+            self.ventas=[]
+        if not hasattr(self, "devoluciones"):
+            self.devoluciones = []
+        venta= next((v for v in self.ventas if v.codigo == codigo_venta),None)
+        if venta is None:
+            raise ValueError("Venta no encontrada")
+        if estado_producto == "Bueno":
+            producto.stock += cantidad
+        fecha = datetime.now().strftime("%d%m%Y %H:%M")
+        devolucion = Devolucion(venta,fecha,motivo,estado_producto)
+        self.devoluciones.append(devolucion)
+        return devolucion
+
 #{}[]
