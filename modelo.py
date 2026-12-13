@@ -239,6 +239,9 @@ class VentasModelo:
         comprobante = Comprobante(
             numero_comprobante, "Boleta de Venta", nueva_venta
         )
+        if not hasattr(self, "ventas"):
+            self.ventas=[]
+        self.ventas.append(nueva_venta)
 
         self.contador_ventas += 1
         self.carrito.clear()
