@@ -85,11 +85,13 @@ class Comprobante:
         return "\n".join(lineas)
 
 class Devolucion:
-    def __init__(self, venta: Venta, fecha: str, motivo: str, estado_product: str):
-        self.venta= venta
-        self.fecha=fecha
-        self.motivo=motivo
-        self.estado_producto=estado_product
+    def __init__(self, venta: Venta, producto: Producto, cantidad: int, fecha: str,motivo: str, estado_producto: str):
+        self.venta = venta
+        self.producto = producto
+        self.cantidad = cantidad
+        self.fecha = fecha
+        self.motivo = motivo
+        self.estado_producto = estado_producto
         
 class MetodoPago:
     def __init__(self, nombre: str):
@@ -146,6 +148,8 @@ class VentasModelo:
     def __init__(self):
         self.productos = self.productos()
         self.carrito = []
+        self.ventas = []
+        self.devoluciones = []
         self.contador_ventas = 1
 
     def productos(self):
@@ -178,7 +182,7 @@ class VentasModelo:
 
     def agregar_carrito(self, producto, cantidad):
         if producto is None:
-            raise ValueError("Seleccioner un producto")
+            raise ValueError("Seleccione un producto")
 
         if cantidad <= 0:
             raise ValueError("Cantidad debe ser mayor a 0")
@@ -204,7 +208,7 @@ class VentasModelo:
     def obtener_metodo_pago(self, opcion):
         if opcion == "Tarjeta":
             return PagoTarjeta()
-        if opcion == "Transferencias":
+        if opcion == "Transferencia":
             return PagoTransferencia()
         return PagoEfectivo()
 
@@ -235,10 +239,11 @@ class VentasModelo:
             )
 
         resultado_pago = metodo.procesar_pago(nueva_venta.total)
-        numero_comprobante = f"B001-{self.contador_ventas:04d}"
+        numero_comprobante = f"V001-{self.contador_ventas:04d}"
         comprobante = Comprobante(
             numero_comprobante, "Boleta de Venta", nueva_venta
         )
+        self.ventas.append(nueva_venta)
 
         self.contador_ventas += 1
         self.carrito.clear()
@@ -248,4 +253,76 @@ class VentasModelo:
     def limpiar_carrito(self):
         self.carrito.clear()
 
-#{}[]
+    #-----Devoluciones-----
+    def buscar_venta(self, codigo_venta):
+        codigo = codigo_venta.strip().upper()
+        return next((v for v in self.ventas if v.codigo.upper() == codigo), None)
+
+    def cantidad_vendida(self, venta, codigo_producto):
+        return sum(
+            d.cantidad for d in venta.detalles
+            if d.producto.codigo == codigo_producto
+        )
+
+    def cantidad_devoluciones(self, venta, codigo_producto):
+        return sum(
+            d.cantidad for d in self.devoluciones
+            if d.venta is venta and d.producto.codigo == codigo_producto
+        )
+
+    def cantidad_disponible_devolucion(self, venta, codigo_producto):
+        return (
+            self.cantidad_vendida(venta, codigo_producto)
+            - self.cantidad_devoluciones(venta, codigo_producto)
+        )
+
+    def productos_devolubles(self, venta):
+        """Productos de la venta que aun tienen unidades por devolver."""
+        productos = []
+        for detalle in venta.detalles:
+            producto = detalle.producto
+            if producto in productos:
+                continue
+            if self.cantidad_disponible_devolucion(venta, producto.codigo) > 0:
+                productos.append(producto)
+        return productos
+
+    def registrar_devolucion(self, codigo_venta, codigo_producto, cantidad,
+                             motivo="Cambio / Devolucion", estado_producto="Bueno"):
+        if cantidad <= 0:
+            raise ValueError("Cantidad debe ser mayor a 0")
+        if estado_producto not in ("Bueno", "Dañado"):
+            raise ValueError("Estado del producto debe ser Bueno o Dañado")
+
+        venta = self.buscar_venta(codigo_venta)
+        if venta is None:
+            raise ValueError(f"No existe la venta de codigo {codigo_venta}")
+
+        producto = self.productos.get(codigo_producto)
+        if producto is None:
+            raise ValueError(f"Producto no encontrado")
+
+        vendida = self.cantidad_vendida(venta, codigo_producto)
+        if vendida == 0:
+            raise ValueError(
+                f"El producto {producto.nombre} no fue vendido en la venta {codigo_venta}"
+            )
+
+        disponible = self.cantidad_disponible_devolucion(venta, codigo_producto)
+        if disponible <= 0:
+            raise ValueError(
+                f"Ya se devolvieron todas las unidades de {producto.nombre} en la venta {venta.codigo}"
+            )
+        if cantidad > disponible:
+            raise ValueError(
+                f"Solo se pueden devolver {disponible} unidades de "
+                f"{producto.nombre} (vendidas: {vendida}, ya devueltas: {vendida - disponible})"
+            )
+        
+        if estado_producto == "Bueno":
+            producto.stock += cantidad
+
+        fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+        devolucion = Devolucion(venta, producto, cantidad, fecha, motivo, estado_producto)
+        self.devoluciones.append(devolucion)
+        return devolucion
