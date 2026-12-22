@@ -61,7 +61,7 @@ class VentasDAO:
         conexion.close()
         return venta, detalles
 
-    def contador_boleta(self, codigo):
+    def contador_boleta(self):
         conexion = conectar()
         cursor = conexion.cursor()
         cursor.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM ventas")
@@ -77,10 +77,52 @@ class VentasDAO:
         conexion.commit()
         conexion.close()
 
-    def actualizar(self, codig):
+    def actualizar(self, codigo, comprobante):
         conexion = conectar()
         cursor = conexion.cursor()
+        cursor.execute(
+            "UPDATE ventas SET cromprobante = ? WHERE codigo = ?",
+            (comprobante, codigo)
+        )
         conexion.commit()
         conexion.close()
+
+    def registrar_devolucion(self, dev):
+        conexion = conectar()
+        cursor = conexion.cursor()
+        cursor.execute(
+            "INSERT INTO devoluciones (codigo, venta_codigo, producto_codigo, cantidad,"
+            "fecha, motivo, estado_producto) VALUES (?,?,?,?,?,?,?)",
+            (dev.codigo, dev.venta.codigo, dev.producto.codigo, dev.cantidad,
+            dev.fecha, dev.motivo, dev.estado_producto)
+        )
+        if dev.estado_producto == "Bueno":
+            cursor.execute(
+                "UPDATE productos SET stock = stock + ? WHERE codigo = ?",
+                (dev.cantidad, dev.producto.codigo)
+            )
+        conexion.commit()
+        conexion.close()
+
+    def listar_devolucion(self):
+        conexion = conectar()
+        cursor = conexion.cursor()
+        cursor.execute(
+            "SELECT codigo, venta_codigo, producto_codigo, cantidad, fecha, motivo, estado_producto"
+            "FROM devoluciones ORDER BY id DESC"
+        )
+        filas = cursor.fetchall()
+        conexion.close()
+        return filas
+
+    def registrar_devolucion(self, dev):
+        conexion = conectar()
+        cursor = conexion.cursor()
+        cursor.execute(
+
+        )
+        conexion.commit()
+        conexion.close()
+
 
 #{}[]
