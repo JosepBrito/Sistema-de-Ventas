@@ -326,3 +326,41 @@ class VentasModelo:
         devolucion = Devolucion(venta, producto, cantidad, fecha, motivo, estado_producto)
         self.devoluciones.append(devolucion)
         return devolucion
+
+    # --- Ventas e inventario ---
+    def total_ventas(self):
+        """Total vendida (a precio de producto) menos lo devuelto."""
+        vendido = sum(venta.total for venta in self.ventas)
+        devuelto = sum(d.producto.precio * d.cantidad for d in self.devoluciones)
+        return round(vendido - devuelto, 2) + 0.00
+
+    def unidades_por_producto(self):
+        """Unidadesvendidas de cada producto, descontando devoluciones."""
+        unidades = {}
+        for venta in self.ventas:
+            for d in venta.detalles:
+                nombre = d.producto.nombre
+                unidades[nombre] = unidades.get(nombre, 0) + d.cantidad
+        for dev in self.devoluciones:
+            unidades[dev.producto.nombre] -= dev.cantidad
+        return unidades
+
+    def unidades_vendidas(self):
+        return sum (self.unidades_por_producto().values())
+
+    def mas_vendidos(self,limite=4):
+        ranking = [(n, c) for n, c in self.unidades_por_producto().items() if c > 0]
+        ranking.sort(key=lambda item: item[1], reverse=True)
+        return ranking[:limite]
+
+    def filas_ventas(self):
+        """"Una fila por producto vendido, la venta mas reciente primero."""
+        return [
+            (v.codigo, v.fecha, d.producto.nombre, d.cantidad, d.subtotal)
+            for v in reversed(self.ventas)
+            for d in v.detalles
+        ]
+
+    def stock_bajo(self, limite=5):
+        bajos = [p for p in self.productos.values() if p.stock <= limite]
+        return sorted(bajos, key=lambda p: p.stock)

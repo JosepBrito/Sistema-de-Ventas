@@ -17,7 +17,7 @@ class VistaVentas:
         self.registro = ttk.Frame(self.notebook)
         self.precios = ttk.Frame(self.notebook)
         self.comprobante = ttk.Frame(self.notebook)
-        self.historial = ttk.Frame(self.notebook)
+        self.reporte = ttk.Frame(self.notebook)
         self.devoluciones = ttk.Frame(self.notebook)
 
 
@@ -25,13 +25,13 @@ class VistaVentas:
         self.notebook.add(self.registro, text=" -Registro de Ventas- ")
         self.notebook.add(self.precios, text=" -Consultar Precios- ")
         self.notebook.add(self.comprobante, text=" -Comprobante de Venta- ")
-        self.notebook.add(self.historial, text=" -Historial de Ventas- ")
+        self.notebook.add(self.reporte, text=" -Ventas e Inventario- ")
         self.notebook.add(self.devoluciones, text=" -Devoluciones- ")
 
         self.modulo_registro()
         self.modulo_precio()
         self.modulo_comprobante()
-        self.modulo_historial()
+        self.modulo_reporte()
         self.modulo_devoluciones()
 
     #--- Pestaña 1 ---Crear el modulo donde estaran las funciones del registro de ventas
@@ -180,107 +180,71 @@ class VistaVentas:
     def obtener_precios(self):
         return self.buscar_precio.get()
 
-    #--- Pestaña 4 ---> Historial de Ventas
-    def modulo_historial(self):
-        seccion = ttk.LabelFrame(self.historial, text="1. Historial de Ventas")
-        seccion.pack(fill="both",expand=True, padx=10, pady=5)
+    #--- Pestaña 4 ---> Ventas e inventario
+    def modulo_reporte(self):
+        #Resumen general
+        resumen = ttk.LabelFrame(self.reporte, text="Resumen General")
+        resumen.pack(fill="x", padx=10, pady=10)
+        resumen.columnconfigure((0, 1), weight=1)
+        self.lbl_total_ventas = ttk.Label(resumen, font=("Arial", 14, "bold"))
+        self.lbl_total_ventas.grid(row=0, column=0, pady=15)
+        self.lbl_unidades = tk.Label(resumen, font=("Arial", 14, "bold"))
+        self.lbl_unidades.grid(row=0, column=1, pady=15)
 
-        busqueda = ttk.Frame(seccion)
-        busqueda.pack(fill="x", padx=10, pady=5)
-        ttk.Label(busqueda,text="Cliente:").pack(side="left", padx=5)
-        self.entry_buscar_historial = ttk.Entry(busqueda)
-        self.entry_buscar_historial.pack(side="left", padx=5, fill="x", expand=True)
-        self.entry_buscar_historial.bind("<Return>", lambda e: self.controlador.buscar_historial())
-        ttk.Button(busqueda, text="Buscar",
-                   command=self.controlador.buscar_historial).pack(side="left",padx=5)
-        ttk.Label(seccion, text="Sin nombre se muesta las ventas mas recientes"
-                  ).pack(anchor="w",padx=10)
+        #Historial de ventas
+        marco = ttk.LabelFrame(self.reporte, text="Historial de Ventas")
+        marco.pack(fill="both", expand=True, padx=10, pady=5)
+        columnas = ("ID", "Fecha", "Producto", "Cant.", "Total")
+        anchos = (90, 140, 300, 80, 120)
+        self.tabla_ventas = ttk.Treeview(marco, columns=columnas, show="headings", height=7)
+        for col, ancho in zip(columnas, anchos):
+            self.tabla_ventas.heading(col, text=col)
+            self.tabla_ventas.column(col, width=ancho, anchor="w")
+        scroll = ttk.Scrollbar(marco, orient="vertical", command=self.tabla_ventas.yview)
+        self.tabla_ventas.configure(yscrollcommand=scroll.set)
+        self.tabla_ventas.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=8)
+        scroll.pack(side="right", fill="y", padx=(0, 8), pady=8)
 
-        marco_tabla = ttk.Frame(seccion)
-        marco_tabla.pack(fill="both", expand=True, padx=5, pady=5)
-        columnas = ("Codigo de Venta", "Fecha", "Tipo de Comprobante", "Cliente")
-        self.tabla_historial = ttk.Treeview(marco_tabla,columns=columnas, show="headings",
-                                            height=7, selectmode="browse")
-        for col in columnas:
-            self.tabla_historial.heading(col, text=col)
-            self.tabla_historial.column(col, width=150, anchor="center")
-        scroll = ttk.Scrollbar(marco_tabla, orient="vertical", command=self.tabla_historial.yview)
-        self.tabla_historial.configure(yscrollcommand=scroll.set)
-        self.tabla_historial.pack(side="left", fill="both",expand=True)
-        scroll.pack(side="right", fill="y")
-        self.tabla_historial.bind("<<TreeviewSelect>>", self.controlador.mostrar_detalle_historial)
-        self.tabla_historial.bind("<Double-1>", self.controlador.usar_en_devolucion)
+        # Parte de "Mas vendidos" y "Stock bajo"
+        inferior = ttk.Frame(self.reporte)
+        inferior.pack(fill="x", padx=10, pady=5)
+        inferior.columnconfigure((0, 1), weight=1, uniform="paneles")
+        self.lista_top = self.crear_lista(inferior, "Producto Más vendidos", 0, "black")
+        self.lista_stock = self.crear_lista(inferior, "Stock Bajo (Se necesita reposición)", 1, "#B03030")
 
-        # --- seccion 2 --- Detalle de venta ---
-        detalle = ttk.LabelFrame(self.historial, text="2. Detalle de venta")
-        detalle.pack(fill="both",expand=True,padx=10,pady=5)
+    def crear_lista(self, principal, titulo, columna, color):
+        marco = ttk.LabelFrame(principal, text=titulo)
+        marco.grid(row=0, column=columna, sticky="nsew", padx=(0, 5) if columna == 0 else (5, 0))
+        lista = tk.Listbox(marco, height=5, fg=color, font=("Arial", 10),
+                           borderwidth=0, highlightthickness=0, activestyle="none")
+        scroll = ttk.Scrollbar(marco, orient="vertical", command=lista.yview)
+        lista.configure(yscrollcommand=scroll.set)
+        lista.pack(side="left", fill="both", expand=True, padx=8, pady=8)
+        scroll.pack(side="right", fill="y", pady=8)
+        return lista
 
-        cabecera = ttk.Frame(detalle)
-        cabecera.pack(fill="x", padx=5, pady=5)
-        self.lbl_det_codigo = ttk.Label(cabecera, text="Codigo de venta: -")
-        self.lbl_det_fecha = ttk.Label(cabecera, text="Fecha: -")
-        self.lbl_det_cliente = ttk.Label(cabecera, text="Tipo de Cliente: -")
-        self.lbl_det_tipo = ttk.Label(cabecera,text="Tipo de Comprobante: -")
-        self.lbl_det_codigo.grid(row=0, column=0, sticky="w", padx=10, pady=2)
-        self.lbl_det_fecha.grid(row=0, column=1, sticky="w", padx=10, pady=2)
-        self.lbl_det_cliente.grid(row=1, column=0, sticky="w", padx=10, pady=2)
-        self.lbl_det_tipo.grid(row=1, column=1, sticky="w", padx=10, pady=2)
+    def mostrar_reporte(self, total, unidades, filas, mas_vendidos, stock_bajo):
+        self.lbl_total_ventas.config(text=f"Total de Ventas : S/. {total:,.2f}")
+        self.lbl_unidades.config(text=f"Productos Vendidos: {unidades} uds.")
 
-        columnas_det = ("Producto", "Cantidad", "Precio Unitario", "Subtotal")
-        self.tabla_detalle_historial = ttk.Treeview(detalle, columns=columnas_det,
-                                                    show="headings", height=5)
-        for col in columnas_det:
-            self.tabla_detalle_historial.heading(col, text=col)
-            self.tabla_detalle_historial.column(col, width=150, anchor="center")
-        self.tabla_detalle_historial.pack(fill="both", expand=True, padx=5, pady=5)
+        self.tabla_ventas.delete(*self.tabla_ventas.get_children())
+        for codigo, fecha, producto, cantidad, subtotal in filas:
+            self.tabla_ventas.insert("", "end", values=(
+                codigo, fecha, producto, cantidad, f"S/. {subtotal:,.2f}"))
 
-        self.lbl_det_total = ttk.Label(detalle, text="Total: S/. 0.00")
-        self.lbl_det_total.pack(anchor="e", padx=10 ,pady=5)
+        self.lista_top.delete(0, "end")
+        for puesto, (nombre, cantidad) in enumerate(mas_vendidos, start=1):
+            self.lista_top.insert("end", f"{puesto}. {nombre} ({cantidad}) uds.")
+        if not mas_vendidos:
+            self.lista_top.insert("end", "Aún no hay ventas registradas.")
 
-    # --- Metodos que usa el Historial
-    def obtener_busqueda_historial(self):
-        return self.entry_buscar_historial.get()
-
-    def cargar_historial(self, filas):
-        for item in self.tabla_historial.get_children():
-            self.tabla_historial.delete(item)
-        for fila in filas:
-            self.tabla_historial.insert("", "end", values=fila)
-    
-    def codigo_historial_seleccionado(self):
-        selccion = self.tabla_historial.selection()
-        if not selccion:
-            return None
-        return self.tabla_historial.item(selccion[0], "values")[0]
-
-    def  mostrar_detalle_historial(self, venta, detalles):
-        codigo, fecha, tipo, _, cliente, _, total = venta
-        self.lbl_det_codigo.config(text=f"Codigo de venta: {codigo}")
-        self.lbl_det_fecha.config(text=f"Fecha: {fecha}")
-        self.lbl_det_cliente.config(text=f"Cliente: {cliente}")
-        self.lbl_det_tipo.config(text=f"Tipo de comprobante: {tipo}")
-        for item in self.tabla_detalle_historial.get_children():
-            self.tabla_detalle_historial.delete(item)
-        for _, producto, cantidad, precio, subtotal in detalles:
-            self.tabla_detalle_historial.insert("", "end", values=(
-                producto, cantidad, f"S/. {precio:.2f}", f"S/. {subtotal:.2f}"))
-        self.lbl_det_total.config(text=f"Total: S/. {total:.2f}")
-
-    def limpiar_detalle_historial(self):
-        self.lbl_det_codigo.config(text="Codigo de venta: -")
-        self.lbl_det_fecha.config(text="Fecha: -")
-        self.lbl_det_cliente.config(text="Cliente: -")
-        self.lbl_det_tipo.config(text="Tipo de comprobante: -")
-        for item in self.tabla_detalle_historial.get_children():
-            self.tabla_detalle_historial.delete(item)
-        self.lbl_det_total.config(text="Total: S/. 0.00")
-
-    def poner_codigo_devolucion(self, codigo):
-        self.entry_codigo_venta.delete(0, "end")
-        self.entry_codigo_venta.insert(0, codigo)
-        self.notebook.select(self.devoluciones)
-
-    # --- Pestaña Devoluciones ---
+        self.lista_stock.delete(0, "end")
+        for producto in stock_bajo:
+            self.lista_stock.insert("end", f" {producto.nombre} (Stock: {producto.stock} uds.)")
+        if not stock_bajo:
+            self.lista_stock.insert("end", "No hay productos por reponer.")
+   
+    # --- Pesta;a Devoluciones ---
     def modulo_devoluciones(self):
         # --- Registrar devolucion
         registro = ttk.LabelFrame(self.devoluciones,text="1. Registrar devolucion")

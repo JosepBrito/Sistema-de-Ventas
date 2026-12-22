@@ -10,7 +10,7 @@ class Controlador_Ventas:
         self.vista = VistaVentas(ventana, self)
 
         self.actualizar_precios() # Con esto cargamos los precios al iniciar
-        self.actualizar_historial()
+        self.actualizar_reporte()
         self.actualizar_devoluciones()
   
 
@@ -84,7 +84,7 @@ class Controlador_Ventas:
         
         self.actualizar_carrito()
         self.actualizar_precios()
-        self.actualizar_historial()
+        self.actualizar_reporte()
         self.vista.limpiar_cliente()
        
     def filtrar_precios(self, event=None):
@@ -114,7 +114,7 @@ class Controlador_Ventas:
             messagebox.showwarning(
                 "Venta no encontrada",
                 f"No se encontró la venta con código {cod_venta.upper()}).\n"
-                "Verifique el codigo en la pestaña de 'Historial de Ventas'."
+                "Verifique el codigo en la pestaña de 'Ventas e Inventario'."
             )
             return None
 
@@ -188,6 +188,7 @@ class Controlador_Ventas:
 
         self.actualizar_precios()
         self.actualizar_devoluciones()
+        self.actualizar_reporte()
         self.vista.limpiar_campos_devolucion()
         self.buscar_venta_devolucion(silencioso=True) # Actualiza la lista de productos que se pueden devolver
 
@@ -198,56 +199,14 @@ class Controlador_Ventas:
         self.vista.limpiar_formulario_devolucion()
 
     # =====================
-    # Historial de ventas
+    # Ventas e inventario
     # =====================
-    def modelo_filas_historial(self, nombre=""):
-        nombre = nombre.strip().casefold()
-        return [
-            (v.codigo, v.fecha, "Boleta de Venta", v.cliente.nombre)
-            for v in self.modelo.ventas
-            if nombre in v.cliente.nombre.casefold()
-        ]
-
-    def actualizar_historial(self):
-        """Recarga la tabla con las ventas (aplicando el filtro del buscador)."""
-        filas = self.modelo_filas_historial(self.vista.obtener_busqueda_historial())
-        self.vista.cargar_historial(filas)
-        self.vista.limpiar_detalle_historial()
-
-    def buscar_historial(self):
-        nombre = self.vista.obtener_busqueda_historial()
-        filas = self.modelo_filas_historial(nombre)
-        self.vista.cargar_historial(filas)
-        self.vista.limpiar_detalle_historial()
-        if not filas and nombre.strip():
-            messagebox.showinfo(
-                "Sin resultados",
-                f"No se encontraron ventas para el cliente '{nombre.strip()}'."
-            )
-
-    def mostrar_detalle_historial(self, event=None):
-        codigo = self.vista.codigo_historial_seleccionado()
-        if not codigo:
-            return
-        venta = self.modelo.buscar_venta(codigo)
-        if venta is None:
-            return
-        datos_venta = (
-            venta.codigo, venta.fecha, "Boleta de Venta", "",
-            venta.cliente.nombre, "", venta.total
+    def actualizar_reporte(self):
+        """Recalcula y muestra el resumen, las ventas y el inventario"""
+        self.vista.mostrar_reporte(
+            self.modelo.total_ventas(),
+            self.modelo.unidades_vendidas(),
+            self.modelo.filas_ventas(),
+            self.modelo.mas_vendidos(),
+            self.modelo.stock_bajo()
         )
-        detalles = [
-            (venta.codigo, d.producto.nombre, d.cantidad,
-             d.producto.obtener_precio(), d.subtotal)
-            for d in venta.detalles
-        ]
-        self.vista.mostrar_detalle_historial(datos_venta, detalles)
-
-    def usar_en_devolucion(self, event=None):
-        """Doble clic en una venta: pasa su codigo a la pestaña de devoluciones."""
-        codigo = self.vista.codigo_historial_seleccionado()
-        if not codigo:
-            return
-        self.vista.poner_codigo_devolucion(codigo)
-        self.vista_venta_devolucion()
-    
