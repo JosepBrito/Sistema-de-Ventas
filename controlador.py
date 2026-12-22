@@ -202,7 +202,7 @@ class Controlador_Ventas:
     # Ventas e inventario
     # =====================
     def actualizar_reporte(self):
-        """Recalcula y muestra el resumen, las ventas y el inventario"""
+ 
         self.vista.mostrar_reporte(
             self.modelo.total_ventas(),
             self.modelo.unidades_vendidas(),

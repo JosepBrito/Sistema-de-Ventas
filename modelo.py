@@ -1,5 +1,10 @@
 from datetime import datetime
 import random
+from database import crear_tabla
+from ventas_dao import VentasDAO
+
+from database import crear_tabla
+from ventas_dao import VentasDAO
 
 class Cliente:
     def __init__(self, codigo:str, nombre:str):
@@ -60,7 +65,7 @@ class Comprobante:
         lineas = [
             "="*50,
             f"              {self.tipo.upper()}",
-            f"                N°: {self.numero}",
+            f"                Cod. Venta: {self.venta.codigo}",
             "="*50,
             f"Fecha     :{self.venta.fecha}",
             f"Cliente  :{self.venta.cliente.nombre} (Cod: {self.venta.cliente.codigo})",
@@ -85,7 +90,8 @@ class Comprobante:
         return "\n".join(lineas)
 
 class Devolucion:
-    def __init__(self, venta: Venta, producto: Producto, cantidad: int, fecha: str,motivo: str, estado_producto: str):
+    def __init__(self, venta: Venta, producto: Producto, cantidad: int, fecha: str, motivo: str, estado_producto: str, codigo: str = ""):
+        self.codigo = codigo
         self.venta = venta
         self.producto = producto
         self.cantidad = cantidad
@@ -146,13 +152,15 @@ class PagoTransferencia(MetodoPago):
 class VentasModelo:
 
     def __init__(self):
-        self.productos = self.productos()
+        crear_tabla()
+        self.dao = VentasDAO()
+        self.productos = self.cargar_productos()
         self.carrito = []
-        self.ventas = []
-        self.devoluciones = []
-        self.contador_ventas = 1
+        self.ventas = self.cargar_ventas()
+        self.devoluciones = self.cargar_devoluciones()
+        self.contador_ventas = self.dao.contador_boleta()
 
-    def productos(self):
+    def productos_iniciales(self):
         catalogo = {
             "P001": ("Mouse Inalámbrico", 18.90 , 60),
             "P002": ("Teclado RGB", 55.00, 25),
@@ -163,9 +171,60 @@ class VentasModelo:
             "P007": ("Cargador 65W", 28.00, 50),
             "P008": ("Cable HDMI", 12.50, 80),
             "P009": ("Soporte Laptop", 24.90, 22),
-            "P010": ("Base Ventilador", 29.90, 20)
+            "P010": ("Base Ventilador", 29.90, 20),
+            "P011": ("Mousepad XL", 15.00, 45),
+            "P012": ("Memoria USB 64GB", 16.50, 55),
+            "P013": ("Disco Duro 1TB", 110.00, 12),
+            "P014": ("Parlantes USB", 34.00, 30),
+            "P015": ("Micrófono USB", 49.90, 18),
+            "P016": ("Adaptador WiFi USB", 21.50, 40),
+            "P017": ("Cable DisplayPort", 19.00, 35),
+            "P018": ("Mochila Laptop 15.6", 65.00, 20),
+            "P019": ("RAM DDR4 8GB", 68.00, 16),
+            "P020": ("Funda Laptop 15.6", 26.00, 28)
         }
         return {cod: Producto(cod, nom, pre, stk) for cod, (nom, pre, stk) in catalogo.items()}
+
+
+    def cargar_productos(self):
+        for producto in self.productos_iniciales().values():
+            self.dao.guardar_producto(producto)
+        filas = self.dao.listar_productos()
+        return {
+            cod: Producto(cod, nom, pre, stk)
+            for cod, nom, pre, stk in filas
+        }
+
+    def cargar_ventas(self):
+        ventas = []
+        for fila in self.dao.obtener_todas_ventas():
+            codigo, fecha, comprobante, vendedor_codigo, cliente_codigo, cliente_nombre, metodo_pago, total = fila
+            cliente = Cliente(cliente_codigo, cliente_nombre)
+            venta = Venta(codigo, fecha, cliente, metodo_pago)
+            venta.vendedor = Vendedor(vendedor_codigo, "Vendedor Principal")
+            venta.total = total
+
+            for prod_codigo, prod_nombre, cantidad, precio_unit, subtotal in self.dao.obtener_detalles(codigo):
+                producto = self.productos.get(prod_codigo)
+                if producto is None:
+                    producto = Producto(prod_codigo, prod_nombre, precio_unit, 0)
+                detalle = DetalleVenta(producto, cantidad)
+                detalle.subtotal = subtotal
+                venta.detalles.append(detalle)
+            ventas.append(venta)
+        return ventas
+
+    def cargar_devoluciones(self):
+        devoluciones = []
+        for fila in self.dao.listar_devolucion():
+            codigo, venta_codigo, producto_codigo, cantidad, fecha, motivo, estado_producto = fila
+            venta = self.buscar_venta(venta_codigo)
+            producto = self.productos.get(producto_codigo)
+            if venta is not None and producto is not None:
+                devoluciones.append(
+                    Devolucion(venta, producto, cantidad, fecha, motivo, estado_producto, codigo)
+                )
+        return devoluciones
 
     def buscar_producto(self, nombre):
         for producto in self.productos.values():
@@ -243,9 +302,10 @@ class VentasModelo:
         comprobante = Comprobante(
             numero_comprobante, "Boleta de Venta", nueva_venta
         )
+        self.dao.registrar(nueva_venta, comprobante.tipo)
         self.ventas.append(nueva_venta)
 
-        self.contador_ventas += 1
+        self.contador_ventas = self.dao.contador_boleta()
         self.carrito.clear()
 
         return nueva_venta, comprobante, resultado_pago
@@ -277,7 +337,7 @@ class VentasModelo:
         )
 
     def productos_devolubles(self, venta):
-        """Productos de la venta que aun tienen unidades por devolver."""
+        #Productos de la venta que aun tienen unidades por devolver.
         productos = []
         for detalle in venta.detalles:
             producto = detalle.producto
@@ -319,12 +379,15 @@ class VentasModelo:
                 f"{producto.nombre} (vendidas: {vendida}, ya devueltas: {vendida - disponible})"
             )
         
+        fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+        codigo_dev = f"DEV-{self.dao.contador_devolucion():03d}"
+        devolucion = Devolucion(venta, producto, cantidad, fecha, motivo, estado_producto, codigo_dev)
+        self.dao.registrar_devolucion(devolucion)
+
         if estado_producto == "Bueno":
             producto.stock += cantidad
 
-        fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
-        devolucion = Devolucion(venta, producto, cantidad, fecha, motivo, estado_producto)
-        self.devoluciones.append(devolucion)
+        self.devoluciones.insert(0, devolucion)
         return devolucion
 
     # --- Ventas e inventario ---

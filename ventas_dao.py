@@ -1,8 +1,29 @@
 from datetime import datetime
 from database import conectar
-from modelo import Comprobante
 
 class VentasDAO:
+
+    def listar_productos(self):
+        conexion = conectar()
+        cursor = conexion.cursor()
+        cursor.execute(
+            "SELECT codigo, nombre, precio, stock FROM productos ORDER BY codigo"
+        )
+        filas = cursor.fetchall()
+        conexion.close()
+        return filas
+
+    def guardar_producto(self, producto):
+        conexion = conectar()
+        cursor = conexion.cursor()
+        cursor.execute(
+            "INSERT OR IGNORE INTO productos (codigo, nombre, precio, stock) VALUES (?,?,?,?)",
+            (producto.codigo, producto.nombre, producto.precio, producto.stock)
+        )
+        conexion.commit()
+        conexion.close()
+
+
     def registrar(self, venta, comprobante="Boleta"):
         conexion = conectar()
         cursor = conexion.cursor()
@@ -38,16 +59,38 @@ class VentasDAO:
         
         nombre = nombre.strip().lower()
         if nombre:
-            return [f for f in filas if nombre in f[3].lower or nombre in f[0].lower()]
-        actual = datetime.now().strftime("%d/%m/%y")
+            return [f for f in filas if nombre in f[3].lower() or nombre in f[0].lower()]
+        actual = datetime.now().strftime("%d/%m/%Y")
         return [f for f in filas if f[1].startswith(actual)]
     
+    def obtener_todas_ventas(self):
+        conexion = conectar()
+        cursor = conexion.cursor()
+        cursor.execute(
+            "SELECT codigo, fecha, comprobante, vendedor_codigo, cliente_codigo,"
+            " cliente_nombre, metodo_pago, total FROM ventas ORDER BY id"
+        )
+        filas = cursor.fetchall()
+        conexion.close()
+        return filas
+
+    def obtener_detalles(self,codigo):
+        conexion = conectar()
+        cursor = conexion.cursor()
+        cursor.execute(
+            "SELECT producto_codigo, producto_nombre, cantidad, precio_unitario, subtotal"
+            " FROM detalle_venta WHERE venta_codigo = ? ORDER BY id", (codigo,)
+        )
+        filas = cursor.fetchall()
+        conexion.close()
+        return filas
+
     def obtener(self, codigo):
         conexion = conectar()
         cursor = conexion.cursor()
         cursor.execute(
             "SELECT codigo, fecha, comprobante, cliente_codigo, cliente_nombre, metodo_pago,"
-            "total FROM ventas WHERE codigo = ?", (codigo,)
+            " total FROM ventas WHERE codigo = ?", (codigo,)
         )
         venta = cursor.fetchone()
         if venta is None:
@@ -55,7 +98,7 @@ class VentasDAO:
             return None
         cursor.execute(
             "SELECT producto_codigo, producto_nombre, cantidad, precio_unitario, subtotal"
-            "FROM detalle_venta WHERE venta_codigo = ? ORDER BY id", (codigo,)
+            " FROM detalle_venta WHERE venta_codigo = ? ORDER BY id", (codigo,)
         )
         detalles = cursor.fetchall()
         conexion.close()
@@ -69,9 +112,18 @@ class VentasDAO:
         conexion.close()
         return numero
 
+    def contador_devolucion(self):
+        conexion = conectar()
+        cursor = conexion.cursor()
+        cursor.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM devoluciones")
+        numero = cursor.fetchone()[0]
+        conexion.close()
+        return numero
+
     def eliminar(self, codigo):
         conexion = conectar()
         cursor = conexion.cursor()
+        cursor.execute("DELETE FROM devoluciones WHERE venta_codigo = ?", (codigo,))
         cursor.execute("DELETE FROM detalle_venta WHERE venta_codigo = ?", (codigo,))
         cursor.execute("DELETE FROM ventas WHERE codigo = ?", (codigo,))
         conexion.commit()
@@ -81,7 +133,7 @@ class VentasDAO:
         conexion = conectar()
         cursor = conexion.cursor()
         cursor.execute(
-            "UPDATE ventas SET cromprobante = ? WHERE codigo = ?",
+            "UPDATE ventas SET comprobante = ? WHERE codigo = ?",
             (comprobante, codigo)
         )
         conexion.commit()
@@ -109,20 +161,9 @@ class VentasDAO:
         cursor = conexion.cursor()
         cursor.execute(
             "SELECT codigo, venta_codigo, producto_codigo, cantidad, fecha, motivo, estado_producto"
-            "FROM devoluciones ORDER BY id DESC"
+            " FROM devoluciones ORDER BY id DESC"
         )
         filas = cursor.fetchall()
         conexion.close()
         return filas
-
-    def registrar_devolucion(self, dev):
-        conexion = conectar()
-        cursor = conexion.cursor()
-        cursor.execute(
-
-        )
-        conexion.commit()
-        conexion.close()
-
-
 #{}[]
