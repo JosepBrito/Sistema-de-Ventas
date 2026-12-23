@@ -25,7 +25,7 @@ class VistaVentas:
         self.notebook.add(self.registro, text=" -Registro de Ventas- ")
         self.notebook.add(self.precios, text=" -Consultar Precios- ")
         self.notebook.add(self.comprobante, text=" -Comprobante de Venta- ")
-        self.notebook.add(self.reporte, text=" -Ventas e Inventario- ")
+        self.notebook.add(self.reporte, text=" -Reportes- ")
         self.notebook.add(self.devoluciones, text=" -Devoluciones- ")
 
         self.modulo_registro()
